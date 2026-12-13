@@ -67,14 +67,15 @@ p.note{text-align:left;padding:0}summary{cursor:pointer}#score{margin:10px 0}
 
 #scenic{max-width:1660px;margin:auto;padding:0 var(--gap) 40px}
 #scenic h1{margin:28px 0 10px}
-#scenic p{color:#bfc7d3;line-height:1.6;margin:6px 0 20px}
+#scenic p{padding:0;text-align:left;color:#bfc7d3;line-height:1.6;margin:6px 0 20px}
 #areas{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:22px}
 #areas button{border:1px solid #38414b;border-radius:24px;padding:9px 18px}
 #areas .on{background:var(--lime);border-color:var(--lime);color:#111;font-weight:bold}
 #places{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap)}
-#places button{background-color:#1d2932;background-size:cover;background-position:center;position:relative;aspect-ratio:16/9;border-radius:15px;align-items:start;flex-direction:column;justify-content:end;padding:20px;text-align:left;box-shadow:inset 0 -105px 75px -42px #000e}
+#places button{background-color:#1d2932;background-image:none;position:relative;overflow:hidden;border-radius:15px;align-items:start;flex-direction:column;justify-content:end;padding:0 0 15px;text-align:left;gap:4px}
 #places button:hover{outline:2px solid var(--lime)}
-#places small{font-size:15px;color:#eee}
+#places button:before{content:"";display:block;width:100%;aspect-ratio:16/9;background:var(--cover) center/cover;margin-bottom:10px}
+#places small,#places b{margin-left:16px}#places small{font-size:14px;color:#bfc7d3}
 #places b{font-size:clamp(20px,1.7vw,28px)}
 #places span{position:absolute;right:17px;bottom:19px;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#111a;border:1px solid #fffa;color:white;padding-left:3px}
 #player{background:#131921;color:white;width:min(95vw,1100px);border:none;border-radius:15px;padding:14px;max-height:96dvh;overflow:auto}
@@ -445,7 +446,7 @@ function selectScene(area){
  for(const [name,region,id,url] of scenes){
   if(area!=='全部'&&!region.includes(area==='阿里山'?'嘉義':area))continue
   const card=document.createElement('button')
-  card.style.backgroundImage='url(https://i.ytimg.com/vi/'+id+'/hqdefault.jpg)'
+  card.style.setProperty('--cover','url(https://i.ytimg.com/vi/'+id+'/hqdefault.jpg)')
   card.innerHTML='<small></small><b></b><span aria-hidden="true">▶</span>'
   card.querySelector('small').textContent=region==='嘉義縣'?'嘉義縣 · 阿里山風景區':region
   card.querySelector('b').textContent=name
