@@ -1,8 +1,18 @@
 # TW Cam
 [道路影像](https://waynelord0628-beep.github.io/tw-cam-live/) · [景觀直播](https://waynelord0628-beep.github.io/tw-cam-live/#scenes)
 
-GitHub Pages 靜態試用版。道路及景觀影像由來源站直接提供，可能有延遲或暫時中斷。地圖為 2026 年 12 月 13 日歷史樣本，無線上 AI 推論。收藏保存在瀏覽器。
+GitHub Pages 靜態試用版。道路及景觀影像由來源站直接提供，可能有延遲或暫時中斷。地圖為 2026 年 12 月 13 日歷史樣本，地圖沒有持續推論，另有[瀏覽器 AI 分析頁](https://waynelord0628-beep.github.io/tw-cam-live/vision/)。收藏保存在瀏覽器。
 
 資料來源包括[高速公路局](https://data.gov.tw/dataset/37665)、[公路局](https://thbapp.thb.gov.tw/opendata/)、[國道 VD](https://data.gov.tw/dataset/37662)、[行政區界](https://github.com/g0v/twgeojson)。景觀透過 YouTube 播放，各景點播放器均附來源連結。
 
 2026 年 12 月 14 日收錄 178 路景觀直播，涵蓋 21 縣市。分類依地點，綠島及小琉球列在離島。嘉義市尚未收錄。逐路以 Chrome 測試嵌入影片可播放，無法保證來源持續可用。
+
+## 瀏覽器 AI 流量分析
+
+從首頁開啟「AI 流量分析」。在另一分頁放大一支鏡頭，再按「分析分享分頁」並選擇該瀏覽器分頁，或選取本機影片。只分享可分析的內容。來源可能限制畫面擷取，無法取得時請使用已獲授權的影片。分析在當前裝置內執行，不將影格傳往推論主機。結束分享請按「停止」。首次推論下載模型與執行環境共約 15 MB。桌面 Chrome 測試通過，手機可能只支援影片。畫面使用原始時間或捕捉時間，直播緩衝、背景節流和轉動鏡頭都可能造成誤判。
+
+依框底中心和短期速度關聯同一鏡頭的物件，每條軌跡第一次穿越 A 線計為一次。畫面顯示最近最多 60 秒過線人次和車次，CSV 包含本次完整事件。ID 不跨鏡頭。行人可能包括騎士，同一人或車可能因遮擋更換編號。模型不做臉部或車牌辨識。
+
+車速需要固定視角、已知兩線間實地路程及原速影像。調整方向、A 和 B 線，填入沿車道距離，按套用。影片可重算已取樣資料，直播重新累計。速度以 3.6 × 公尺 ÷ 秒計算，同一軌跡至少間隔兩次取樣且通過耗時 0.4 至 30 秒，估值採 1 至 180 km/h，顯示有效樣本中位數。不同車道距離不一致時請勿使用。僅測過運算及功能，沒有實地車速準確率認證。
+
+模型採用 [YOLOX Nano 0.1.1rc0](https://github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0) 416×416 及 [ONNX Runtime Web 1.22.0](https://github.com/microsoft/onnxruntime/tree/v1.22.0)，授權文件位於 vision 目錄。預先分析的範例取自國道 3 號木柵隧道和 [OpenCV vtest](https://github.com/opencv/opencv/blob/4.x/samples/data/vtest.avi)，僅提供框座標與時間，以較大 YOLOX 模型運算。兩種模型的準確率不可互相套用。
