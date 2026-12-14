@@ -3,11 +3,30 @@
 class Flow {
  constructor({axis='y',a=.50,b=.72,meters=0}={}){
   Object.assign(this,{axis,a,b,meters})
-  this.tracks=[];this.events=[];this.speeds=[];this.seen=0;this.breaks=0;this.duration=0
+  this.tracks=[];this.events=[];this.speeds=[];this.seen=0;this.breaks=0;this.duration=0;this.gaps=[];this.samples=[]
+ }
+ series(end=this.last){
+  if(!Number.isFinite(end))return []
+  const start=Math.max(0,Math.ceil(end/10)-6)*10,bins=[]
+  for(let t=start;t<end;t+=10){
+   const right=Math.min(end,t+10)
+   const inBin=v=>v>=t&&(v<right||(v===right&&right===end))
+   const events=this.events.filter(e=>inBin(e.t))
+   const count=this.samples.filter(inBin).length
+   const gap=this.gaps.some(([from,to])=>from<right&&to>t)
+   const cars=events.filter(e=>!e.person).length
+   const speeds=this.speeds.filter(e=>inBin(e.t)).map(e=>e.speed).sort((a,b)=>a-b)
+   const mid=speeds.length>>1
+   bins.push({start:t,end:right,cars,people:events.length-cars,count,gap,
+    speed:speeds.length?(speeds[mid]+speeds[(speeds.length-1)>>1])/2:null})
+  }
+  return bins
  }
  step(t,boxes){
+  if(!Number.isFinite(t)||t<0||(this.last!==undefined&&t<=this.last))return []
   const dt=t-this.last
-  if(dt<=0||dt>1.25){this.tracks=[];this.breaks++}
+  this.samples.push(t)
+  if(dt>.85){this.tracks=[];this.breaks++;this.gaps.push([this.last,t])}
   else if(dt>0)this.duration+=dt
   this.last=t
   this.tracks=this.tracks.filter(k=>t-k.t<=.85)
@@ -32,7 +51,8 @@ class Flow {
    }else{
     const delta=t-k.t
     k.vx=.65*(p.x-k.x)/delta+.35*k.vx;k.vy=.65*(p.y-k.y)/delta+.35*k.vy
-    if(delta>.55)k.marks={}
+    if(delta>.55){k.marks={};k.sides={}}
+    if(k.marks.side&&k.marks.side*(p[this.axis]-k[this.axis])<-.02)k.marks={}
    }
    k.hits++
    for(const [key,line] of [['a',this.a],['b',this.b]]){
@@ -42,15 +62,17 @@ class Flow {
     if(prev&&prev.side!==side&&t-prev.t<=.65){
      const stamp=prev.t+(t-prev.t)*(line-prev.pos)/(pos-prev.pos)
      if(key==='a'&&!k.counted){
-      k.counted=true;this.events.push({t:stamp,person:p.person,side,id:k.id})
+      k.counted=true;k.event={t:stamp,person:p.person,side,id:k.id,kind:p.j}
+      this.events.push(k.event)
      }
      const first=side>0?'a':'b'
      if(key===first)k.marks={side,stamp,hits:k.hits}
-     else if(!p.person&&this.meters>0&&this.b-this.a>=.06&&k.marks.side===side&&!k.measured){
+     else if(!p.person&&k.event?.side===side&&k.event.t===(side>0?k.marks.stamp:stamp)&&this.meters>=1&&this.meters<=500&&this.b-this.a>=.06-1e-9&&k.marks.side===side&&!k.measured){
       const seconds=stamp-k.marks.stamp
       const speed=3.6*this.meters/seconds
       if(k.hits-k.marks.hits>=2&&seconds>=.4&&seconds<=30&&speed>=1&&speed<=180){
-       this.speeds.push({t:stamp,speed,id:k.id,side});k.measured=true
+       const observation={t:stamp,speed,id:k.id,side,seconds,first:k.marks.stamp}
+       this.speeds.push(observation);k.event.measurement=observation;k.measured=true
       }
      }
     }

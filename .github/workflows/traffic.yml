@@ -1,0 +1,39 @@
+name: Refresh freeway readings
+on:
+  schedule:
+    - cron: '1,11,21,31,41,51 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - detectors.py
+      - .github/workflows/traffic.yml
+
+permissions:
+  contents: write
+concurrency:
+  group: freeway-readings
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - name: Refresh one-hour history and publish only validated data
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin refs/heads/traffic-data:refs/remotes/origin/traffic-data
+          git worktree add --detach ../observations origin/traffic-data
+          python3 detectors.py ../observations/trend.json
+          cd ../observations
+          git add -- trend.json
+          if git diff --cached --quiet; then
+            echo 'No newer readings available'
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Update freeway readings $(date -u +%FT%RZ)"
+          git push origin HEAD:refs/heads/traffic-data

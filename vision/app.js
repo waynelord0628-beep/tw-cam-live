@@ -8,6 +8,30 @@ function reset(){
  flow=new Flow({axis:$('axis').value,a:+$('a').value/100,b:+$('b').value/100,meters:demo<0?+$('meters').value:0})
  frames=0;active=[];stamp=0;historyPaths=[]
 }
+function renderBins(){
+ const bins=flow.series()
+ const el=$('timeline');el.replaceChildren()
+ const peak=Math.max(1,...bins.flatMap(b=>[b.cars,b.people]))
+ for(const b of bins){
+  const col=document.createElement('div')
+  const note=b.count===0?'缺影格':b.gap?'中斷':b.count/(b.end-b.start)<3?'稀疏':b.end-b.start<10?'未滿 10 秒':''
+  const values=[b.cars,b.people]
+  const period=document.createElement('small')
+  period.textContent=b.start+'–'+Number(b.end.toFixed(1))+' 秒'
+  col.append(period)
+  values.forEach((v,i)=>{
+   const bar=document.createElement('div')
+   bar.className=i?'person':'vehicle'
+   const known=b.count&&!(demo===0&&i)
+   bar.style.setProperty('--width',known?100*v/peak+'%':'0%')
+   bar.textContent=known?v+(i?' 人':' 車'):'–'
+   col.append(bar)
+  })
+  const sp=document.createElement('small');sp.textContent=b.speed===null?'–':Math.round(b.speed)+' km/h';col.append(sp)
+  const flag=document.createElement('small');flag.className='speed';flag.textContent=note;col.append(flag)
+  el.append(col)
+ }
+}
 function render(){
  const w=ctx.canvas.width,h=ctx.canvas.height,x=flow.axis==='x'
  ctx.fillStyle='#0c131d';ctx.fillRect(0,0,w,h)
@@ -48,6 +72,7 @@ function render(){
  text('elapsed','近 '+Math.min(60,stamp).toFixed(1)+' 秒')
  text('types','此幀　'+types.map((n,j)=>n+' '+(demo===0&&j===4?'–':active.filter(k=>k.j===j).length)).join(' · '))
  text('quality',frames+' 幀 · '+(stamp>0?((frames-1)/stamp).toFixed(1):'–')+' FPS · 追蹤中斷 '+flow.breaks+' 次'+(flow.breaks?'，統計可能漏計':'')+(frames>3&&stamp>0&&(frames-1)/stamp<3?' · 取樣偏低，快速移動容易漏計':''))
+ renderBins()
  $('export').disabled=!frames
 }
 function step(t,boxes){
@@ -114,8 +139,8 @@ $('apply').onclick=()=>{
 }
 async function run(file){
  finish();archive=[];const token=job;demo=-1;config();$('meters').value=''
- if(!valid())return
- reset();render();$('stop').disabled=false
+ reset();render();if(!valid())return
+ $('stop').disabled=false
  text('name',file?'本機影片':'分享分頁')
  text('status',file?'讀取影片中':'請選擇只含單一鏡頭的瀏覽器分頁')
  const error=e=>{if(job===token)stop('無法分析 · '+e)}
@@ -132,7 +157,7 @@ async function run(file){
   }
   await vid.play()
   if(token!==job)return
-  if(file)vid.pause()
+  if(file){vid.pause();if(!Number.isFinite(vid.duration)||vid.duration<=0)throw Error('無法讀取片長。')}
   const ratio=Math.min(1,1280/Math.max(vid.videoWidth,vid.videoHeight))
   input.width=Math.round(vid.videoWidth*ratio);input.height=Math.round(vid.videoHeight*ratio)
   size(input.width,input.height);render()
@@ -164,12 +189,12 @@ async function run(file){
    if(token!==job)return
    if(data.error){error(data.error);return}
    running=true
-   if(data.boxes&&currentFlow===flow){
+   if(data.boxes&&(file||currentFlow===flow)&&(!frames||time>stamp)){
     if(file)archive.push([time,data.boxes])
     step(time,data.boxes);render()
     text('status',file?'分析進度 '+Math.round(sourceTime/vid.duration*100)+'% · 依影片時間計算':'分頁分析中 · 依擷取時間估計，請保持原速及固定視角')
    }
-   if(file&&data.boxes)sourceTime+=.2
+   if(file&&data.boxes)sourceTime=Math.round((sourceTime+.2)*10)/10
    next()
   }
   engine.postMessage(null)
@@ -178,10 +203,10 @@ async function run(file){
 $('share').onclick=()=>run()
 $('file').onchange=e=>{const f=e.target.files[0];if(f)run(f);e.target.value=''}
 $('export').onclick=()=>{
- const rows=[['秒','軌跡ID','類別','方向','估算km/h','校準公尺']]
+ const rows=[['秒','軌跡ID','類別','方向','估算km/h','校準公尺','物件類型','先過線秒','後過線秒','兩線耗時秒','A線百分比','B線百分比']]
  for(const e of flow.events){
-  const s=flow.speeds.find(v=>v.id===e.id)
-  rows.push([e.t.toFixed(2),e.id,e.person?'行人':'車輛',flow.axis==='x'?(e.side>0?'右':'左'):(e.side>0?'下':'上'),s?s.speed.toFixed(1):'',flow.meters||''])
+  const s=e.measurement
+  rows.push([e.t.toFixed(2),e.id,e.person?'行人':'車輛',flow.axis==='x'?(e.side>0?'右':'左'):(e.side>0?'下':'上'),s?s.speed.toFixed(1):'',flow.meters||'',types[e.kind],s?s.first.toFixed(3):'',s?s.t.toFixed(3):'',s?s.seconds.toFixed(3):'',Math.round(flow.a*100),Math.round(flow.b*100)])
  }
  const link=document.createElement('a')
  link.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));link.download='TW-Cam-flow.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
