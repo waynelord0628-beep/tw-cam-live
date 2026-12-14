@@ -48,22 +48,29 @@ def readings(content):
             result[key] = [round(weighted/volume),volume,stamp]
     return result
 
-def slot(stamp):
+def slot(stamp,live=False):
     when = dt.datetime.fromtimestamp(stamp,TZ)
     url = BASE + when.strftime('VD/%Y%m%d/VDLive_%H%M.xml.gz')
-    with urllib.request.urlopen(url,timeout=9) as res:
+    if live:
+        url = BASE + 'VDLive.xml'
+        with urllib.request.urlopen(url,timeout=25) as res:
+            return decode(res.read(LIMIT+1),stamp)
+    with urllib.request.urlopen(url,timeout=20) as res:
         data = res.read(2_000_001)
     if len(data)>2_000_000:
         raise ValueError('archive too large')
     with gzip.GzipFile(fileobj=io.BytesIO(data)) as gz:
         content = gz.read(LIMIT+1)
+    return decode(content,stamp)
+
+def decode(content,stamp):
     if len(content)>LIMIT:
         raise ValueError('XML too large')
     rows = readings(content)
     if len(rows)<100:
         raise ValueError('insufficient data')
     ts = collections.Counter(parse_time(r[2]) for r in rows.values()).most_common(1)[0][0]
-    if abs(ts-stamp)>180:
+    if ts>stamp+120 or ts<stamp-480:
         raise ValueError('unexpected observation time')
     values = {k:v[:2] for k,v in rows.items() if parse_time(v[2])==ts}
     if len(values)<100:
@@ -87,9 +94,18 @@ def build(previous=None,now=None):
     with ThreadPoolExecutor(3) as pool:
         for sample in pool.map(load,times):
             if sample:result[sample['ts']] = sample
+    if not result or max(result)<now-480:
+        try:
+            sample=slot(now,live=True)
+            result[sample['ts']]=sample
+        except Exception as error:
+            print('Latest VD unavailable',error,file=sys.stderr)
     if not result or max(result)<now-900 or (old and max(result)<max(old)):
         raise RuntimeError('no recent snapshot, retaining prior data')
-    return {'samples':[result[t] for t in sorted(result)]}
+    for ts,prior in old.items():
+        if max(result)-3600<=ts<max(result) and not any(abs(ts-t)<300 for t in result):
+            result[ts]=prior
+    return {'samples':[result[t] for t in sorted(result)[-7:]]}
 
 def refresh(path):
     previous = json.loads(path.read_text('utf8')) if path.exists() else None

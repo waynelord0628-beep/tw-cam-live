@@ -411,7 +411,7 @@ function showSeries(c){
  const box=$('#trend')
  box.replaceChildren();box.hidden=!c||sourceMode!=='roads'
  if(box.hidden)return
- 
+
  const head=document.createElement('div'),title=document.createElement('b'),link=document.createElement('button')
  title.textContent=titleFor(c)
  link.textContent=c.idx<0?'附近無同向鏡頭':'查看附近影像 ↗'
@@ -508,7 +508,7 @@ function sensorMap(){
 async function updateSpeeds(force=false){
  if(!mapMode||sourceMode!=='roads'||document.hidden||fetching||(!force&&Date.now()-lastFetch<120000))return
  fetching=true;lastFetch=Date.now()
- 
+
  try{
   const endpoint='https://raw.githubusercontent.com/waynelord0628-beep/tw-cam-live/traffic-data/trend.json?v='+Math.floor(Date.now()/120000)
   let backup=false,response
