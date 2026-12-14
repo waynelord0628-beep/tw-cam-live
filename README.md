@@ -18,3 +18,9 @@ GitHub Pages 靜態試用版。道路及景觀影像由來源站直接提供，�
 模型採用 [YOLOX Nano 0.1.1rc0](https://github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0) 416×416 及 [ONNX Runtime Web 1.22.0](https://github.com/microsoft/onnxruntime/tree/v1.22.0)，授權文件位於 vision 目錄。預先分析的範例取自國道 3 號木柵隧道和 [OpenCV vtest](https://github.com/opencv/opencv/blob/4.x/samples/data/vtest.avi)，僅提供框座標與時間，以較大 YOLOX 模型運算。兩種模型的準確率不可互相套用。
 
 測站資料取自[高公局 VD 每分鐘歷史檔](https://tisvcloud.freeway.gov.tw/history/motc20/VD/)。以 Python 3.11 以上執行 python detectors.py trend.json 可更新本機測站快照。前端每兩分鐘重新讀取一次檔案，資料超過 15 分鐘即標示過期。[GitHub Actions](https://github.com/waynelord0628-beep/tw-cam-live/actions/workflows/traffic.yml) 使用公開儲存庫的標準 Ubuntu 執行器，每小時第 01、11、21、31、41、51 分嘗試更新 traffic-data 分支的 trend.json。排程可能延遲。來源失敗保留最近一次成功結果，初次讀取失敗則回退至隨站發布的靜態快照。此排程不處理影像或執行 YOLO。
+
+### 更新狀態判讀
+
+每輪先檢查最近一筆測站時間。資料未滿 9 分鐘時略過下載。其餘情況先讀高公局歷史檔，必要時改讀即時 XML。兩種來源都無法取得有效新資料時保留舊樣本並標記 unavailable。看到 Actions 工作結束時，請核對 traffic-data 分支的 samples 最後一筆 ts 與網站上的觀測時間。排程執行完成本身無法證明有新資料。
+
+2026-12-14 測試期間，GitHub 標準執行器連線高公局逾時，從台灣本機取得相同檔案成功。網站有顯示過期警示時請勿用作即時路況判斷。
