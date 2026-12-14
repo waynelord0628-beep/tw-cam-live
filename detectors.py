@@ -107,14 +107,32 @@ def build(previous=None,now=None):
             result[ts]=prior
     return {'samples':[result[t] for t in sorted(result)[-7:]]}
 
-def refresh(path):
+def refresh(path, scheduled=False):
     previous = json.loads(path.read_text('utf8')) if path.exists() else None
-    snapshot = build(previous)
+    if scheduled and previous and previous.get('samples'):
+        age = dt.datetime.now(TZ).timestamp() - previous['samples'][-1]['ts']
+        if 0 <= age < 540 and not previous.get('unavailable'):
+            print('Recent verified observations already present, skipping fetch')
+            return previous
+    try:
+        snapshot = build(previous)
+    except RuntimeError:
+        if not scheduled or not previous or not previous.get('samples'):
+            raise
+        print('::warning::Official source unavailable. Retaining the last verified observations.')
+        snapshot = dict(previous, unavailable=True)
+    if scheduled:
+        import os
+        status = 'Source unavailable. No new observations. Last retained' if snapshot.get('unavailable') else 'Latest observation'
+        last = dt.datetime.fromtimestamp(snapshot['samples'][-1]['ts'],TZ)
+        if os.getenv('GITHUB_STEP_SUMMARY'):
+            with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as report:
+                print(status, last.isoformat(),file=report)
     tmp = path.with_suffix('.tmp')
     tmp.write_text(json.dumps(snapshot,separators=(',',':')),'utf8')
     tmp.replace(path)
     return snapshot
 
 if __name__=='__main__':
-    for row in refresh(Path(sys.argv[1]))['samples']:
+    for row in refresh(Path(sys.argv[1]), "--scheduled" in sys.argv)['samples']:
         print(dt.datetime.fromtimestamp(row['ts'],TZ).isoformat(),len(row['values']))
